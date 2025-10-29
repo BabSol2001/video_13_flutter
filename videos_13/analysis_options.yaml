@@ -1,0 +1,37 @@
+# analysis_options.yaml - فایل تنظیمات معلم فلاتر! 📚
+
+# از پکیج استاندارد فلاتر استفاده می‌کنیم
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  # فعال کردن حالت سخت‌گیرانه - معلم سخت‌گیری میشیم!
+  strong-mode:
+    implicit-casts: false    # اجازه تبدیل خودکار نده
+    implicit-dynamic: false  # اجازه dynamic نده
+  
+  # فایل‌هایی که نمی‌خوایم بررسی بشن
+  exclude:
+    - "build/**"           # فایل‌های build
+    - "**/*.g.dart"        # فایل‌های generated
+
+# حالا قوانین مدرسه رو تعریف می‌کنیم
+linter:
+  rules:
+    # 📖 قوانین سبک کدنویسی
+    - always_declare_return_types     # همیشه نوع بازگشت رو مشخص کن
+    - annotate_overrides              # حتما @override بذار
+    - camel_case_types                # نام کلاس‌ها به صورت CamelCase
+    
+    # 🚫 قوانین ممنوعه
+    - avoid_print                     # استفاده از print ممنوع!
+    - avoid_web_libraries_in_flutter  # کتابخونه‌های وب در فلاتر ممنوع
+    
+    # 🎯 قوانین بهینه‌سازی
+    - prefer_const_constructors       # از const استفاده کن
+    - prefer_const_declarations       # متغیرها رو const کن
+    - prefer_final_fields             # فیلدها رو final کن
+    - prefer_final_locals             # متغیرهای محلی رو final کن
+    
+    # 🏗️ قوانین معماری
+    - use_key_in_widget_constructors  # حتما key رو در ویجت‌ها بذار
+    - use_build_context_synchronously # از context به صورت async استفاده نکن

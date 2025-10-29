@@ -1,0 +1,39 @@
+# Flutter/Dart/Pub
+.dart_tool/
+.packages
+.pub/
+.pub-cache/
+build/
+.assets/
+
+# Android
+android/.gradle/
+android/app/build/
+android/local.properties
+
+# iOS
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Flutter/Generated.xcconfig
+ios/Runner/GeneratedPluginRegistrant.*
+
+# macOS (اگر داری)
+*.xcworkspace
+*.xcodeproj
+
+# VS Code
+.vscode/
+!.vscode/settings.json
+!.vscode/launch.json
+
+# فایل‌های شخصی
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+
+# کلیدها و تنظیمات شخصی
+.env
+.dart_tool/package_config.json
