@@ -3,8 +3,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-import 'package:chewie/chewie.dart';
 import 'package:http/http.dart' as http;
+import 'package:chewie/chewie.dart'; // برای سازگاری نگه داشته شده
 
 class VideoGalleryUrlPage extends StatefulWidget {
   const VideoGalleryUrlPage({super.key});
@@ -18,9 +18,13 @@ class _VideoGalleryUrlPageState extends State<VideoGalleryUrlPage> {
   bool _isLoading = true;
   String? _error;
 
-  // آدرس بک‌اند (برای امولاتور اندروید از 10.0.2.2 استفاده کن)
-  static const String baseUrl = 'http://10.0.2.2:8000'; // یا 'http://127.0.0.1:8000' برای وب
-  static const String apiUrl = '$baseUrl/api/videos/';
+  // 1. آدرس پایه برای ارتباط API (شبیه‌ساز معمولاً 10.0.2.2 را ترجیح می‌دهد)
+  static const String apiBaseUrl = 'http://192.168.178.23:8000'; 
+  static const String apiUrl = '$apiBaseUrl/api/videos/';
+
+  // 2. آدرس جایگزین برای پخش ویدیو (اغلب نیاز به IP واقعی دارد)
+  // ⚠️ مهم: این آدرس را با IP واقعی کامپیوترت (مثلا 192.168.1.10) جایگزین کن!
+  static const String videoPlaybackIp = 'http://192.168.178.23:8000';
 
   @override
   void initState() {
@@ -41,8 +45,24 @@ class _VideoGalleryUrlPageState extends State<VideoGalleryUrlPage> {
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
+        
+        // 💡 منطق کلیدی: جایگزینی آدرس ویدیوها
+        final List<Map<String, dynamic>> processedVideos = data.map((v) {
+          final map = v as Map<String, dynamic>;
+          String? videoUrl = map['video_file'] as String?;
+          
+          if (videoUrl != null) {
+            // ویدیوها را از آدرس 10.0.2.2 به IP واقعی تبدیل می‌کنیم
+            map['video_file_for_player'] = videoUrl.replaceFirst(apiBaseUrl, videoPlaybackIp);
+          } else {
+            map['video_file_for_player'] = '';
+          }
+          
+          return map;
+        }).toList();
+
         setState(() {
-          _videos = data.map((v) => v as Map<String, dynamic>).toList();
+          _videos = processedVideos;
           _isLoading = false;
         });
       } else {
@@ -137,9 +157,9 @@ class _VideoGalleryUrlPageState extends State<VideoGalleryUrlPage> {
                           itemCount: _videos.length,
                           itemBuilder: (context, index) {
                             final video = _videos[index];
-                            final videoUrl = video['video_file'] as String;
+                            // آدرس تامبنیل از API (با 10.0.2.2) می‌آید و درست لود می‌شود
                             final thumbnailUrl = video['thumbnail'] as String? ??
-                                '$baseUrl/static/images/placeholder.png';
+                                '$apiBaseUrl/static/images/placeholder.png';
                             final title = video['title'] as String;
 
                             return GestureDetector(
@@ -148,7 +168,8 @@ class _VideoGalleryUrlPageState extends State<VideoGalleryUrlPage> {
                                   context,
                                   MaterialPageRoute(
                                     builder: (context) => VideoPlayerUrlPage(
-                                      videoUrl: videoUrl,
+                                      // آدرس پخش ویدیو از آدرس جایگزین (IP واقعی) می‌آید
+                                      videoUrl: video['video_file_for_player'] as String,
                                       title: title,
                                     ),
                                   ),
@@ -228,10 +249,7 @@ class _VideoGalleryUrlPageState extends State<VideoGalleryUrlPage> {
   }
 }
 
-// lib/video_gallery_url.dart (ادامه کد، از ابتدای کلاس VideoPlayerUrlPage جایگزین شود)
-
-// --- کلاس موقت برای تست دانلود ---
-
+// پخش ویدیو با video_player
 class VideoPlayerUrlPage extends StatefulWidget {
   final String videoUrl;
   final String title;
@@ -247,135 +265,173 @@ class VideoPlayerUrlPage extends StatefulWidget {
 }
 
 class _VideoPlayerUrlPageState extends State<VideoPlayerUrlPage> {
-  bool _isDownloading = true;
+  late VideoPlayerController _controller;
+  bool _isInitialized = false;
   String? _error;
-  int _downloadedBytes = 0;
-  int _totalBytes = 0;
+  bool _isPlaying = false;
 
   @override
   void initState() {
     super.initState();
-    _downloadVideo();
+    _initializePlayer();
   }
 
-  Future<void> _downloadVideo() async {
+  Future<void> _initializePlayer() async {
     try {
-      setState(() {
-        _isDownloading = true;
-        _error = null;
-        _downloadedBytes = 0;
-        _totalBytes = 0;
-      });
+      debugPrint('Initializing video: ${widget.videoUrl}');
+      _controller = VideoPlayerController.networkUrl(
+        Uri.parse(widget.videoUrl),
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false),
+      );
 
-      final uri = Uri.parse(widget.videoUrl);
-      final request = http.Request('GET', uri);
-      final response = await request.send();
+      await _controller.initialize();
+      await _controller.setLooping(false);
 
-      if (response.statusCode == 200) {
-        // دریافت اندازه کلی فایل
-        _totalBytes = response.contentLength ?? 0;
-        
-        // خواندن بایت‌ها برای شبیه‌سازی دانلود
-        await for (var chunk in response.stream) {
-          _downloadedBytes += chunk.length;
-          // برای آپدیت UI درصد دانلود
-          setState(() {}); 
-        }
-
-        // اگر تا اینجا برسد یعنی دانلود موفقیت آمیز است
-        setState(() {
-          _isDownloading = false;
-          _error = null;
-        });
-      } else {
-        throw Exception('خطا در دانلود (کد): ${response.statusCode}');
-      }
-    } catch (e) {
-      debugPrint('Video download error: $e');
       if (mounted) {
         setState(() {
-          _error = 'خطای اتصال یا زمان: ${e.toString()}';
-          _isDownloading = false;
+          _isInitialized = true;
+          _error = null;
+          _isPlaying = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Video player error: $e');
+      if (mounted) {
+        setState(() {
+          _error = 'خطا در بارگذاری یا پخش ویدیو. آدرس: ${widget.videoUrl} | خطا: ${e.toString()}';
         });
       }
     }
+  }
+
+  void _togglePlayPause() {
+    setState(() {
+      if (_controller.value.isPlaying) {
+        _controller.pause();
+        _isPlaying = false;
+      } else {
+        _controller.play();
+        _isPlaying = true;
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    String downloadStatus;
-    if (_totalBytes > 0) {
-      final percentage = (_downloadedBytes / _totalBytes * 100).toStringAsFixed(1);
-      downloadStatus = 'دریافت شده: ${_downloadedBytes ~/ 1024} کیلوبایت از ${_totalBytes ~/ 1024} کیلوبایت ($percentage%)';
-    } else if (_downloadedBytes > 0) {
-      downloadStatus = 'در حال دریافت... (${_downloadedBytes ~/ 1024} کیلوبایت)';
-    } else {
-      downloadStatus = 'در حال آغاز دانلود...';
-    }
-
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'تست دانلود: ${widget.title}',
-          style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
-        ),
+        title: Text('پخش: ${widget.title}'),
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Theme.of(context).colorScheme.onPrimary,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
       ),
       body: Center(
-        child: _isDownloading
-            ? Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 16),
-                  Text(downloadStatus),
-                  const SizedBox(height: 8),
-                  // نمایش نوار پیشرفت
-                  if (_totalBytes > 0)
+        child: _error != null
+            ? SingleChildScrollView(
+              child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.error, color: Colors.red, size: 48),
+                    const SizedBox(height: 16),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 40),
-                      child: LinearProgressIndicator(
-                        value: _downloadedBytes / _totalBytes,
-                        backgroundColor: Colors.grey[300],
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+                      padding: const EdgeInsets.all(16.0),
+                      child: Text('خطا: $_error', textAlign: TextAlign.center),
                     ),
-                  const SizedBox(height: 16),
-                  const Text('این مرحله فقط برای تست اتصال است.'),
-                ],
-              )
-            : _error != null
-                ? Column(
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: _initializePlayer,
+                      child: const Text('تلاش مجدد'),
+                    ),
+                  ],
+                ),
+            )
+            : !_isInitialized
+                ? const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.error, color: Colors.red, size: 48),
-                      const SizedBox(height: 16),
-                      Text('خطا در دانلود ویدیو: $_error'),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: _downloadVideo,
-                        child: const Text('تلاش مجدد'),
-                      ),
+                      CircularProgressIndicator(),
+                      SizedBox(height: 16),
+                      Text('در حال بارگذاری ویدیو...'),
                     ],
                   )
                 : Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.check_circle, color: Colors.green, size: 48),
-                      const SizedBox(height: 16),
-                      const Text(
-                        '✅ اتصال به فایل ویدیو موفقیت آمیز است.',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      // ویدیو
+                      AspectRatio(
+                        aspectRatio: _controller.value.aspectRatio,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            VideoPlayer(_controller),
+                            // دکمه Play/Pause وسط ویدیو
+                            GestureDetector(
+                              onTap: _togglePlayPause,
+                              child: AnimatedOpacity(
+                                opacity: _isPlaying ? 0.0 : 1.0,
+                                duration: const Duration(milliseconds: 300),
+                                child: Container(
+                                  decoration: const BoxDecoration(
+                                    color: Colors.black54,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  padding: const EdgeInsets.all(16),
+                                  child: Icon(
+                                    _isPlaying ? Icons.pause : Icons.play_arrow,
+                                    color: Colors.white,
+                                    size: 48,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      Text('فایل با موفقیت دانلود شد: ${_totalBytes ~/ 1024} کیلوبایت'),
-                      const SizedBox(height: 16),
-                      const Text(
-                          'مشکل شما در پکیج video_player/chewie است، نه در آدرس‌دهی.'),
+                      // نوار پیشرفت
+                      Container(
+                        color: Colors.black87,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: VideoProgressIndicator(
+                          _controller,
+                          allowScrubbing: true,
+                          colors: VideoProgressColors(
+                            playedColor: Theme.of(context).colorScheme.primary,
+                            bufferedColor: Colors.white30,
+                            backgroundColor: Colors.white10,
+                          ),
+                        ),
+                      ),
+                      // کنترل‌ها
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            IconButton(
+                              icon: Icon(
+                                _isPlaying ? Icons.pause : Icons.play_arrow,
+                                color: Theme.of(context).colorScheme.primary,
+                                size: 36,
+                              ),
+                              onPressed: _togglePlayPause,
+                            ),
+                            const SizedBox(width: 20),
+                            IconButton(
+                              icon: const Icon(Icons.replay_10, size: 32),
+                              onPressed: () {
+                                final pos = _controller.value.position;
+                                _controller.seekTo(pos - const Duration(seconds: 10));
+                              },
+                            ),
+                            const SizedBox(width: 20),
+                            IconButton(
+                              icon: const Icon(Icons.forward_10, size: 32),
+                              onPressed: () {
+                                final pos = _controller.value.position;
+                                _controller.seekTo(pos + const Duration(seconds: 10));
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
       ),
@@ -384,7 +440,7 @@ class _VideoPlayerUrlPageState extends State<VideoPlayerUrlPage> {
 
   @override
   void dispose() {
-    // نیازی به Dispose کنترلر نیست
+    _controller.dispose();
     super.dispose();
   }
 }
