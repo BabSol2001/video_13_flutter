@@ -9,9 +9,9 @@ import 'statefulwidgets.dart';
 import 'navigation_examples.dart';
 import 'video_gallery_windows.dart';
 import 'video_gallery_url.dart';
+import 'converted_video_gallery_url.dart'; // ← اضافه شد
 
 void main() {
-  // مقداردهی اولیه media_kit برای ویندوز
   if (!kIsWeb && Platform.isWindows) {
     debugPrint('Initializing MediaKit for Windows');
     MediaKit.ensureInitialized();
@@ -77,7 +77,6 @@ class MyApp extends StatelessWidget {
             if (!kIsWeb && Platform.isWindows) {
               return const VideoGalleryWindowsPage();
             } else {
-              debugPrint('Video gallery not supported on this platform');
               return Scaffold(
                 appBar: AppBar(
                   title: const Text('خطا'),
@@ -97,42 +96,32 @@ class MyApp extends StatelessWidget {
           } catch (e) {
             debugPrint('Error loading video gallery: $e');
             return Scaffold(
-              appBar: AppBar(
-                title: const Text('خطا'),
-                backgroundColor: Theme.of(context).colorScheme.error,
-              ),
-              body: Center(
-                child: Text(
-                  'خطا در بارگذاری گالری ویدیوها: $e',
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                  textDirection: TextDirection.rtl,
-                ),
-              ),
+              appBar: AppBar(title: const Text('خطا')),
+              body: Center(child: Text('خطا در بارگذاری گالری ویدیوها: $e')),
             );
           }
         },
         '/videoGalleryUrl': (context) {
-          debugPrint('Navigating to /videoGalleryUrl on platform: ${kIsWeb ? "Web" : Platform.operatingSystem}');
+          debugPrint('Navigating to /videoGalleryUrl');
           try {
             return const VideoGalleryUrlPage();
           } catch (e) {
             debugPrint('Error loading URL video gallery: $e');
             return Scaffold(
-              appBar: AppBar(
-                title: const Text('خطا'),
-                backgroundColor: Theme.of(context).colorScheme.error,
-              ),
-              body: Center(
-                child: Text(
-                  'خطا در بارگذاری گالری ویدیوهای URL: $e',
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                  textDirection: TextDirection.rtl,
-                ),
-              ),
+              appBar: AppBar(title: const Text('خطا')),
+              body: Center(child: Text('خطا در بارگذاری گالری URL: $e')),
+            );
+          }
+        },
+        '/convertedVideoGalleryUrl': (context) { // ← روت جدید
+          debugPrint('Navigating to /convertedVideoGalleryUrl');
+          try {
+            return const ConvertedVideoGalleryUrlPage();
+          } catch (e) {
+            debugPrint('Error loading converted video gallery: $e');
+            return Scaffold(
+              appBar: AppBar(title: const Text('خطا')),
+              body: Center(child: Text('خطا در بارگذاری گالری 1080p: $e')),
             );
           }
         },
@@ -148,7 +137,6 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // لیست ویجت‌های مشترک برای جلوگیری از تکرار کد
     final List<Widget> navigationWidgets = [
       _buildNavigationButton(
         context,
@@ -182,7 +170,7 @@ class HomeScreen extends StatelessWidget {
       ),
       _buildNamedRouteButton(
         context,
-        'گالری ویدیوها',
+        'گالری ویدیوها (ویندوز)',
         '/videoGallery',
         Theme.of(context).colorScheme.primaryContainer,
       ),
@@ -191,6 +179,12 @@ class HomeScreen extends StatelessWidget {
         'گالری ویدیوهای URL',
         '/videoGalleryUrl',
         Theme.of(context).colorScheme.tertiary,
+      ),
+      _buildNamedRouteButton( // ← دکمه جدید
+        context,
+        'گالری ویدیوهای 1080p',
+        '/convertedVideoGalleryUrl',
+        Colors.indigo,
       ),
       _buildAdvancedNavigationButton(context),
     ];
@@ -205,7 +199,6 @@ class HomeScreen extends StatelessWidget {
         textDirection: TextDirection.rtl,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            // Breakpoint: اگر عرض صفحه بیشتر از 600 پیکسل بود
             final isLargeScreen = constraints.maxWidth > 600;
             return isLargeScreen
                 ? GridView.builder(
@@ -217,9 +210,7 @@ class HomeScreen extends StatelessWidget {
                       mainAxisSpacing: 16,
                     ),
                     itemCount: navigationWidgets.length,
-                    itemBuilder: (context, index) {
-                      return navigationWidgets[index];
-                    },
+                    itemBuilder: (context, index) => navigationWidgets[index],
                   )
                 : ListView(
                     padding: EdgeInsets.all(constraints.maxWidth * 0.02),
@@ -257,9 +248,7 @@ class HomeScreen extends StatelessWidget {
           backgroundColor: color,
           foregroundColor: Theme.of(context).colorScheme.onPrimary,
           padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
         child: Text(title),
       ),
@@ -280,9 +269,7 @@ class HomeScreen extends StatelessWidget {
           backgroundColor: color,
           foregroundColor: Theme.of(context).colorScheme.onPrimary,
           padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
         child: Text(title),
       ),
@@ -305,15 +292,10 @@ class HomeScreen extends StatelessWidget {
           children: [
             Expanded(
               child: ElevatedButton(
-                onPressed: () {
-                  _showSelectionPage(context);
-                },
+                onPressed: () => _showSelectionPage(context),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.secondary,
-                  foregroundColor: Theme.of(context).colorScheme.onSecondary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 child: const Text('انتخاب (با نتیجه)'),
               ),
@@ -322,18 +304,14 @@ class HomeScreen extends StatelessWidget {
             Expanded(
               child: ElevatedButton(
                 onPressed: () {
-                  debugPrint('Replacing with SettingsPage');
                   Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(builder: (context) => const SettingsPage()),
+                    MaterialPageRoute(builder: (_) => const SettingsPage()),
                   );
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.tertiary,
-                  foregroundColor: Theme.of(context).colorScheme.onTertiary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 child: const Text('جایگزینی صفحه'),
               ),
@@ -347,16 +325,13 @@ class HomeScreen extends StatelessWidget {
   Future<void> _showSelectionPage(BuildContext context) async {
     final result = await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const SelectionPage(),
-      ),
+      MaterialPageRoute(builder: (_) => const SelectionPage()),
     );
 
     if (result != null && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('شما انتخاب کردید: $result'),
-          duration: const Duration(seconds: 2),
           backgroundColor: Theme.of(context).colorScheme.primary,
         ),
       );

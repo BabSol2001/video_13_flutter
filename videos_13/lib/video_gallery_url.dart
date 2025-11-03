@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:http/http.dart' as http;
-import 'package:chewie/chewie.dart'; // برای سازگاری نگه داشته شده
+import 'package:chewie/chewie.dart';
 
 class VideoGalleryUrlPage extends StatefulWidget {
   const VideoGalleryUrlPage({super.key});
@@ -18,13 +18,10 @@ class _VideoGalleryUrlPageState extends State<VideoGalleryUrlPage> {
   bool _isLoading = true;
   String? _error;
 
-  // 1. آدرس پایه برای ارتباط API (شبیه‌ساز معمولاً 10.0.2.2 را ترجیح می‌دهد)
-  static const String apiBaseUrl = 'http://192.168.178.23:8000'; 
-  static const String apiUrl = '$apiBaseUrl/api/videos/';
-
-  // 2. آدرس جایگزین برای پخش ویدیو (اغلب نیاز به IP واقعی دارد)
-  // ⚠️ مهم: این آدرس را با IP واقعی کامپیوترت (مثلا 192.168.1.10) جایگزین کن!
+  static const String apiBaseUrl = 'http://192.168.178.23:8000';
+  static const String apiUrl = '$apiBaseUrl/api/videos-list/';
   static const String videoPlaybackIp = 'http://192.168.178.23:8000';
+  static const String placeholderImage = '$videoPlaybackIp/static/images/placeholder.jpg';
 
   @override
   void initState() {
@@ -46,16 +43,26 @@ class _VideoGalleryUrlPageState extends State<VideoGalleryUrlPage> {
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
         
-        // 💡 منطق کلیدی: جایگزینی آدرس ویدیوها
-        final List<Map<String, dynamic>> processedVideos = data.map((v) {
+        final List<Map<String, dynamic>> processedVideos = data
+            .where((v) => (v as Map<String, dynamic>)['video_file'] != null)
+            .map((v) {
           final map = v as Map<String, dynamic>;
-          String? videoUrl = map['video_file'] as String?;
           
+          // فایل ویدیو اصلی
+          String? videoUrl = map['video_file'] as String?;
           if (videoUrl != null) {
-            // ویدیوها را از آدرس 10.0.2.2 به IP واقعی تبدیل می‌کنیم
-            map['video_file_for_player'] = videoUrl.replaceFirst(apiBaseUrl, videoPlaybackIp);
+            if (!videoUrl.startsWith('http')) {
+              videoUrl = '$videoPlaybackIp$videoUrl';
+            }
+            map['video_file_for_player'] = videoUrl;
           } else {
             map['video_file_for_player'] = '';
+          }
+
+          // تامبنیل اصلی
+          String? thumbnailUrl = map['thumbnail'] as String?;
+          if (thumbnailUrl != null && !thumbnailUrl.startsWith('http')) {
+            map['thumbnail'] = '$videoPlaybackIp$thumbnailUrl';
           }
           
           return map;
@@ -157,10 +164,9 @@ class _VideoGalleryUrlPageState extends State<VideoGalleryUrlPage> {
                           itemCount: _videos.length,
                           itemBuilder: (context, index) {
                             final video = _videos[index];
-                            // آدرس تامبنیل از API (با 10.0.2.2) می‌آید و درست لود می‌شود
-                            final thumbnailUrl = video['thumbnail'] as String? ??
-                                '$apiBaseUrl/static/images/placeholder.png';
+                            final thumbnailUrl = video['thumbnail'] as String? ?? placeholderImage;
                             final title = video['title'] as String;
+                            final videoUrl = video['video_file_for_player'] as String;
 
                             return GestureDetector(
                               onTap: () {
@@ -168,8 +174,7 @@ class _VideoGalleryUrlPageState extends State<VideoGalleryUrlPage> {
                                   context,
                                   MaterialPageRoute(
                                     builder: (context) => VideoPlayerUrlPage(
-                                      // آدرس پخش ویدیو از آدرس جایگزین (IP واقعی) می‌آید
-                                      videoUrl: video['video_file_for_player'] as String,
+                                      videoUrl: videoUrl,
                                       title: title,
                                     ),
                                   ),
@@ -191,9 +196,13 @@ class _VideoGalleryUrlPageState extends State<VideoGalleryUrlPage> {
                                         width: double.infinity,
                                         height: double.infinity,
                                         errorBuilder: (context, error, stackTrace) {
-                                          return Image.asset(
-                                            'assets/images/placeholder.png',
-                                            fit: BoxFit.cover,
+                                          return Container(
+                                            color: Colors.grey[300],
+                                            child: const Icon(
+                                              Icons.movie_outlined,
+                                              color: Colors.grey,
+                                              size: 48,
+                                            ),
                                           );
                                         },
                                         loadingBuilder: (context, child, loadingProgress) {
@@ -204,36 +213,43 @@ class _VideoGalleryUrlPageState extends State<VideoGalleryUrlPage> {
                                         },
                                       ),
                                     ),
-                                    Icon(
-                                      Icons.play_circle_outline,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withOpacity(0.7),
-                                      size: 48,
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.bottomCenter,
+                                          end: Alignment.topCenter,
+                                          colors: [
+                                            Colors.black.withOpacity(0.7),
+                                            Colors.transparent,
+                                          ],
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.play_circle_outline,
+                                        color: Colors.white,
+                                        size: 48,
+                                      ),
                                     ),
                                     Positioned(
                                       bottom: 8,
                                       right: 8,
+                                      left: 8,
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 4),
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                         decoration: BoxDecoration(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .surface
-                                              .withOpacity(0.6),
+                                          color: Colors.black.withOpacity(0.6),
                                           borderRadius: BorderRadius.circular(4),
                                         ),
                                         child: Text(
                                           title,
-                                          style: TextStyle(
-                                            color: Theme.of(context).colorScheme.onSurface,
+                                          style: const TextStyle(
+                                            color: Colors.white,
                                             fontWeight: FontWeight.bold,
                                             fontSize: 12,
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.center,
                                         ),
                                       ),
                                     ),
@@ -249,7 +265,6 @@ class _VideoGalleryUrlPageState extends State<VideoGalleryUrlPage> {
   }
 }
 
-// پخش ویدیو با video_player
 class VideoPlayerUrlPage extends StatefulWidget {
   final String videoUrl;
   final String title;
@@ -265,10 +280,10 @@ class VideoPlayerUrlPage extends StatefulWidget {
 }
 
 class _VideoPlayerUrlPageState extends State<VideoPlayerUrlPage> {
-  late VideoPlayerController _controller;
+  late VideoPlayerController _videoPlayerController;
+  ChewieController? _chewieController;
   bool _isInitialized = false;
   String? _error;
-  bool _isPlaying = false;
 
   @override
   void initState() {
@@ -278,169 +293,159 @@ class _VideoPlayerUrlPageState extends State<VideoPlayerUrlPage> {
 
   Future<void> _initializePlayer() async {
     try {
-      debugPrint('Initializing video: ${widget.videoUrl}');
-      _controller = VideoPlayerController.networkUrl(
-        Uri.parse(widget.videoUrl),
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false),
+      setState(() {
+        _error = null;
+        _isInitialized = false;
+      });
+
+      _videoPlayerController = VideoPlayerController.networkUrl(Uri.parse(widget.videoUrl));
+      await _videoPlayerController.initialize();
+
+      _chewieController = ChewieController(
+        videoPlayerController: _videoPlayerController,
+        autoPlay: true,
+        looping: false,
+        fullScreenByDefault: false,
+        errorBuilder: (context, errorMessage) {
+          return Center(child: Text(errorMessage, style: const TextStyle(color: Colors.white)));
+        },
       );
 
-      await _controller.initialize();
-      await _controller.setLooping(false);
+      setState(() {
+        _isInitialized = true;
+      });
+    } catch (e, stackTrace) {
+      debugPrint('Error initializing video player: $e');
+      debugPrint('Stack: $stackTrace');
+      debugPrint('URL: ${widget.videoUrl}');
 
       if (mounted) {
         setState(() {
-          _isInitialized = true;
-          _error = null;
-          _isPlaying = false;
-        });
-      }
-    } catch (e) {
-      debugPrint('Video player error: $e');
-      if (mounted) {
-        setState(() {
-          _error = 'خطا در بارگذاری یا پخش ویدیو. آدرس: ${widget.videoUrl} | خطا: ${e.toString()}';
+          _error = 'خطا در بارگذاری ویدیو: ${e.toString()}';
         });
       }
     }
   }
 
-  void _togglePlayPause() {
-    setState(() {
-      if (_controller.value.isPlaying) {
-        _controller.pause();
-        _isPlaying = false;
-      } else {
-        _controller.play();
-        _isPlaying = true;
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('پخش: ${widget.title}'),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Theme.of(context).colorScheme.onPrimary,
-      ),
-      body: Center(
-        child: _error != null
-            ? SingleChildScrollView(
-              child: Column(
+      backgroundColor: Colors.black,
+      appBar: _isInitialized
+          ? AppBar(
+              title: Text(widget.title, style: const TextStyle(color: Colors.white)),
+              backgroundColor: Colors.black87,
+              foregroundColor: Colors.white,
+              iconTheme: const IconThemeData(color: Colors.white),
+              elevation: 0,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            )
+          : null,
+      body: _error != null
+          ? Center(
+              child: SingleChildScrollView(
+                child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.error, color: Colors.red, size: 48),
+                    const Icon(Icons.error, color: Colors.red, size: 64),
                     const SizedBox(height: 16),
                     Padding(
                       padding: const EdgeInsets.all(16.0),
-                      child: Text('خطا: $_error', textAlign: TextAlign.center),
+                      child: Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white),
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    ElevatedButton(
+                    ElevatedButton.icon(
                       onPressed: _initializePlayer,
-                      child: const Text('تلاش مجدد'),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('تلاش مجدد'),
                     ),
                   ],
                 ),
+              ),
             )
-            : !_isInitialized
-                ? const Column(
+          : !_isInitialized
+              ? const Center(
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      CircularProgressIndicator(),
+                      CircularProgressIndicator(color: Colors.white),
                       SizedBox(height: 16),
-                      Text('در حال بارگذاری ویدیو...'),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      // ویدیو
-                      AspectRatio(
-                        aspectRatio: _controller.value.aspectRatio,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            VideoPlayer(_controller),
-                            // دکمه Play/Pause وسط ویدیو
-                            GestureDetector(
-                              onTap: _togglePlayPause,
-                              child: AnimatedOpacity(
-                                opacity: _isPlaying ? 0.0 : 1.0,
-                                duration: const Duration(milliseconds: 300),
-                                child: Container(
-                                  decoration: const BoxDecoration(
-                                    color: Colors.black54,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  padding: const EdgeInsets.all(16),
-                                  child: Icon(
-                                    _isPlaying ? Icons.pause : Icons.play_arrow,
-                                    color: Colors.white,
-                                    size: 48,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      // نوار پیشرفت
-                      Container(
-                        color: Colors.black87,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        child: VideoProgressIndicator(
-                          _controller,
-                          allowScrubbing: true,
-                          colors: VideoProgressColors(
-                            playedColor: Theme.of(context).colorScheme.primary,
-                            bufferedColor: Colors.white30,
-                            backgroundColor: Colors.white10,
-                          ),
-                        ),
-                      ),
-                      // کنترل‌ها
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            IconButton(
-                              icon: Icon(
-                                _isPlaying ? Icons.pause : Icons.play_arrow,
-                                color: Theme.of(context).colorScheme.primary,
-                                size: 36,
-                              ),
-                              onPressed: _togglePlayPause,
-                            ),
-                            const SizedBox(width: 20),
-                            IconButton(
-                              icon: const Icon(Icons.replay_10, size: 32),
-                              onPressed: () {
-                                final pos = _controller.value.position;
-                                _controller.seekTo(pos - const Duration(seconds: 10));
-                              },
-                            ),
-                            const SizedBox(width: 20),
-                            IconButton(
-                              icon: const Icon(Icons.forward_10, size: 32),
-                              onPressed: () {
-                                final pos = _controller.value.position;
-                                _controller.seekTo(pos + const Duration(seconds: 10));
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
+                      Text('در حال بارگذاری ویدیو...', style: TextStyle(color: Colors.white)),
                     ],
                   ),
-      ),
+                )
+              : Column(
+                  children: [
+                    Expanded(
+                      child: Center(
+                        child: Chewie(controller: _chewieController!),
+                      ),
+                    ),
+                    if (!_chewieController!.isFullScreen)
+                      Container(
+                        color: Colors.black87,
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    widget.title,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  ValueListenableBuilder(
+                                    valueListenable: _videoPlayerController,
+                                    builder: (context, value, child) {
+                                      return Text(
+                                        '${_formatDuration(value.position)} / '
+                                        '${_formatDuration(value.duration ?? Duration.zero)}',
+                                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.info_outline, color: Colors.white),
+                              onPressed: () {},
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
     );
+  }
+
+  String _formatDuration(Duration duration) {
+    String twoDigits(int n) => n.toString().padLeft(2, '0');
+    final hours = twoDigits(duration.inHours);
+    final minutes = twoDigits(duration.inMinutes.remainder(60));
+    final seconds = twoDigits(duration.inSeconds.remainder(60));
+    return hours == '00' ? '$minutes:$seconds' : '$hours:$minutes:$seconds';
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _videoPlayerController.dispose();
+    _chewieController?.dispose();
     super.dispose();
   }
 }
