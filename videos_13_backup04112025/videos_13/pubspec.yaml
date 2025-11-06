@@ -1,0 +1,53 @@
+name: videos_13
+description: "گالری ویدیو با استریم HLS، کش و پشتیبانی از ویندوز/وب/اندروید"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.3 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # پخش ویدیو با HLS + کنترلر حرفه‌ای
+  video_player: ^2.10.0
+  chewie: ^1.13.0  # فقط برای اندروید/وب — ویندوز از media_kit استفاده می‌کنه
+
+  # تولید تامبنیل
+  video_thumbnail: ^0.5.6
+
+  # دسترسی به فایل‌ها
+  path_provider: ^2.1.5
+
+  # پخش ویدیو در ویندوز (media_kit)
+  media_kit: ^1.1.10+1
+  media_kit_video: ^1.2.4
+  media_kit_libs_windows_video: ^1.0.9
+
+  # درخواست HTTP برای API
+  http: ^1.5.0
+
+  # برای وب (اگر نیاز داری)
+  universal_html: ^2.2.4
+
+  # اطلاعات اپ
+  package_info_plus: ^8.0.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/videos/
+    # - assets/videos/246391_medium.mp4
+    # - assets/videos/212404_small.mp4
+    # - assets/videos/236711_small.mp4
+    # - assets/videos/293788_tiny.mp4
+    # - assets/videos/304330_tiny.mp4

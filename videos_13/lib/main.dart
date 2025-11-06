@@ -4,14 +4,21 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
+
+// صفحات موجود
 import 'statelesswidgets.dart';
 import 'statefulwidgets.dart';
 import 'navigation_examples.dart';
 import 'video_gallery_windows.dart';
 import 'video_gallery_url.dart';
-import 'converted_video_gallery_url.dart'; // ← اضافه شد
+import 'converted_video_gallery_url.dart';
+import 'big_video_gallery.dart';
+
+// صفحات جدید (HLS استریم)
+import 'movie_gallery.dart'; // ← گالری ویدیوهای بزرگ با HLS
 
 void main() {
+  // فقط برای ویندوز (media_kit)
   if (!kIsWeb && Platform.isWindows) {
     debugPrint('Initializing MediaKit for Windows');
     MediaKit.ensureInitialized();
@@ -27,7 +34,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'نمونه Navigation در فلاتر',
+      title: 'اپ ویدیو - استریم HLS',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSwatch(
           primarySwatch: Colors.deepPurple,
@@ -72,7 +79,7 @@ class MyApp extends StatelessWidget {
           );
         },
         '/videoGallery': (context) {
-          debugPrint('Navigating to /videoGallery on platform: ${kIsWeb ? "Web" : Platform.operatingSystem}');
+          debugPrint('Navigating to /videoGallery');
           try {
             if (!kIsWeb && Platform.isWindows) {
               return const VideoGalleryWindowsPage();
@@ -82,49 +89,23 @@ class MyApp extends StatelessWidget {
                   title: const Text('خطا'),
                   backgroundColor: Theme.of(context).colorScheme.error,
                 ),
-                body: Center(
-                  child: Text(
-                    'گالری ویدیوها در این پلتفرم (وب یا غیرویندوز) پشتیبانی نمی‌شود.',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                    textDirection: TextDirection.rtl,
-                  ),
+                body: const Center(
+                  child: Text('این گالری فقط در ویندوز کار می‌کنه!'),
                 ),
               );
             }
           } catch (e) {
-            debugPrint('Error loading video gallery: $e');
             return Scaffold(
               appBar: AppBar(title: const Text('خطا')),
-              body: Center(child: Text('خطا در بارگذاری گالری ویدیوها: $e')),
+              body: Center(child: Text('خطا: $e')),
             );
           }
         },
-        '/videoGalleryUrl': (context) {
-          debugPrint('Navigating to /videoGalleryUrl');
-          try {
-            return const VideoGalleryUrlPage();
-          } catch (e) {
-            debugPrint('Error loading URL video gallery: $e');
-            return Scaffold(
-              appBar: AppBar(title: const Text('خطا')),
-              body: Center(child: Text('خطا در بارگذاری گالری URL: $e')),
-            );
-          }
-        },
-        '/convertedVideoGalleryUrl': (context) { // ← روت جدید
-          debugPrint('Navigating to /convertedVideoGalleryUrl');
-          try {
-            return const ConvertedVideoGalleryUrlPage();
-          } catch (e) {
-            debugPrint('Error loading converted video gallery: $e');
-            return Scaffold(
-              appBar: AppBar(title: const Text('خطا')),
-              body: Center(child: Text('خطا در بارگذاری گالری 1080p: $e')),
-            );
-          }
-        },
+        '/videoGalleryUrl': (context) => const VideoGalleryUrlPage(),
+        '/convertedVideoGalleryUrl': (context) => const ConvertedVideoGalleryUrlPage(),
+        '/bigVideoGallery': (context) => const BigVideoGalleryPage(),
+        // روت جدید برای گالری HLS
+        '/movieGallery': (context) => const MovieGalleryPage(),
       },
       initialRoute: '/',
       debugShowCheckedModeBanner: false,
@@ -137,183 +118,95 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> navigationWidgets = [
-      _buildNavigationButton(
-        context,
-        'ویجت‌های Stateless',
-        const StatelessPage(),
-        Theme.of(context).colorScheme.primary,
-      ),
-      _buildNavigationButton(
-        context,
-        'ویجت‌های Stateful',
-        const StatefulPage(),
-        Theme.of(context).colorScheme.secondary,
-      ),
-      _buildNavigationButton(
-        context,
-        'صفحه پروفایل (Push ساده)',
-        const ProfilePage(),
-        Colors.green,
-      ),
-      _buildNamedRouteButton(
-        context,
-        'تنظیمات (Named Route)',
-        '/settings',
-        Colors.orange,
-      ),
-      _buildNamedRouteButton(
-        context,
-        'محصولات (With Data)',
-        '/products',
-        Colors.red,
-      ),
-      _buildNamedRouteButton(
-        context,
-        'گالری ویدیوها (ویندوز)',
-        '/videoGallery',
-        Theme.of(context).colorScheme.primaryContainer,
-      ),
-      _buildNamedRouteButton(
-        context,
-        'گالری ویدیوهای URL',
-        '/videoGalleryUrl',
-        Theme.of(context).colorScheme.tertiary,
-      ),
-      _buildNamedRouteButton( // ← دکمه جدید
-        context,
-        'گالری ویدیوهای 1080p',
-        '/convertedVideoGalleryUrl',
-        Colors.indigo,
-      ),
-      _buildAdvancedNavigationButton(context),
+    final List<Widget> buttons = [
+      _buildButton(context, 'ویجت‌های Stateless', const StatelessPage(), Colors.purple),
+      _buildButton(context, 'ویجت‌های Stateful', const StatefulPage(), Colors.blue),
+      _buildButton(context, 'پروفایل', const ProfilePage(), Colors.green),
+      _buildRouteButton(context, 'تنظیمات', '/settings', Colors.orange),
+      _buildRouteButton(context, 'محصولات', '/products', Colors.red),
+      _buildRouteButton(context, 'گالری ویندوز', '/videoGallery', Colors.teal),
+      _buildRouteButton(context, 'گالری آنلاین', '/videoGalleryUrl', Colors.indigo),
+      _buildRouteButton(context, 'گالری 1080p', '/convertedVideoGalleryUrl', Colors.pink),
+      _buildRouteButton(context, 'گالری ویدیوهای بزرگ (استریم)', '/bigVideoGallery', Colors.cyan),
+      // دکمه جدید برای گالری HLS
+      _buildRouteButton(context, 'گالری فیلم‌ها (HLS)', '/movieGallery', Colors.deepOrange),
+      const SizedBox(height: 16),
+      _buildAdvancedButtons(context),
     ];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('نمونه Navigation در فلاتر'),
+        title: const Text('منوی اصلی'),
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Theme.of(context).colorScheme.onPrimary,
       ),
       body: Directionality(
         textDirection: TextDirection.rtl,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isLargeScreen = constraints.maxWidth > 600;
-            return isLargeScreen
-                ? GridView.builder(
-                    padding: EdgeInsets.all(constraints.maxWidth * 0.02),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      childAspectRatio: 6,
-                      crossAxisSpacing: 16,
-                      mainAxisSpacing: 16,
-                    ),
-                    itemCount: navigationWidgets.length,
-                    itemBuilder: (context, index) => navigationWidgets[index],
-                  )
-                : ListView(
-                    padding: EdgeInsets.all(constraints.maxWidth * 0.02),
-                    children: [
-                      Text(
-                        'انواع مختلف Navigation',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                      const SizedBox(height: 20),
-                      ...navigationWidgets,
-                    ],
-                  );
-          },
-        ),
+        child: ListView(padding: const EdgeInsets.all(16), children: buttons),
       ),
     );
   }
 
-  Widget _buildNavigationButton(
-      BuildContext context, String title, Widget page, Color color) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 10),
+  Widget _buildButton(BuildContext context, String title, Widget page, Color color) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: ElevatedButton(
-        onPressed: () {
-          debugPrint('Navigating to $title');
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => page),
-          );
-        },
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
-          foregroundColor: Theme.of(context).colorScheme.onPrimary,
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          padding: const EdgeInsets.all(16),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
-        child: Text(title),
+        child: Text(title, style: const TextStyle(fontSize: 16, color: Colors.white)),
       ),
     );
   }
 
-  Widget _buildNamedRouteButton(
-      BuildContext context, String title, String route, Color color) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 10),
+  Widget _buildRouteButton(BuildContext context, String title, String route, Color color) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: ElevatedButton(
-        onPressed: () {
-          debugPrint('Navigating to named route: $route');
-          Navigator.pushNamed(context, route);
-        },
+        onPressed: () => Navigator.pushNamed(context, route),
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
-          foregroundColor: Theme.of(context).colorScheme.onPrimary,
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          padding: const EdgeInsets.all(16),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
-        child: Text(title),
+        child: Text(title, style: const TextStyle(fontSize: 16, color: Colors.white)),
       ),
     );
   }
 
-  Widget _buildAdvancedNavigationButton(BuildContext context) {
+  Widget _buildAdvancedButtons(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Navigation پیشرفته:',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-        ),
+        const Text('پیشرفته:', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
               child: ElevatedButton(
-                onPressed: () => _showSelectionPage(context),
+                onPressed: () => _showSelection(context),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.secondary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  backgroundColor: Colors.deepPurple,
+                  padding: const EdgeInsets.all(14),
                 ),
-                child: const Text('انتخاب (با نتیجه)'),
+                child: const Text('انتخاب'),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SettingsPage()),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.tertiary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                onPressed: () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SettingsPage()),
                 ),
-                child: const Text('جایگزینی صفحه'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.redAccent,
+                  padding: const EdgeInsets.all(14),
+                ),
+                child: const Text('جایگزینی'),
               ),
             ),
           ],
@@ -322,18 +215,11 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _showSelectionPage(BuildContext context) async {
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const SelectionPage()),
-    );
-
+  void _showSelection(BuildContext context) async {
+    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const SelectionPage()));
     if (result != null && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('شما انتخاب کردید: $result'),
-          backgroundColor: Theme.of(context).colorScheme.primary,
-        ),
+        SnackBar(content: Text('انتخاب: $result')),
       );
     }
   }
